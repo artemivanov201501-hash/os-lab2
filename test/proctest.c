@@ -93,19 +93,31 @@ int main(int argc, char **argv)
         failures += report("Ошибка запуска несуществующей программы", pl_start(args, &p) == -1);
     }
 
-    /* 5. Код 300: POSIX хранит только младшие 8 бит кода завершения. */
+        /* 5. Проверка кода возврата с учетом платформы. */
     {
         const char *args[] = { self, "--child", "300", "0", NULL };
         pl_process p = { 0, 0 };
-        int code = -1;
+        int requested = 300;
         int expected;
+        int code = -1;
+
 #ifdef _WIN32
-        expected = 300;
+        expected = requested;
 #else
-        expected = 44;
+        expected = requested & 0xFF;
 #endif
-        int ok = pl_start(args, &p) == 0 && pl_wait(&p, &code) == 1 && code == expected;
-        failures += report("Код возврата 300 (платформенное различие)", ok);
+
+        int ok = pl_start(args, &p) == 0 &&
+                 pl_wait(&p, &code) == 1 &&
+                 code == expected;
+
+        failures += report("Код возврата с учетом платформы", ok);
+
+        if (ok) {
+            printf("    Запрошенный код: %d\n", requested);
+            printf("    Фактический код: %d\n", code);
+            printf("    Разница: %d\n", requested - code);
+        }
     }
 
     printf("\nИтого: %d ошибок из 5 тестов.\n", failures);
